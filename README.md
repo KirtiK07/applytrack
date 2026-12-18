@@ -155,7 +155,7 @@ Production build of the frontend: `cd client && npm run build` (output goes to `
 cd server && npm test
 ```
 
-There are 20 API integration tests. They run against an **in-memory MongoDB** (mongodb-memory-server), so no database setup is needed and real data is never touched. The first run downloads a MongoDB binary of about 85 MB. The tests cover:
+There are 22 API integration tests. They run against an **in-memory MongoDB** (mongodb-memory-server), so no database setup is needed and real data is never touched. The first run downloads a MongoDB binary of about 85 MB. The tests cover:
 
 - **Auth**: registration and password hashing, field-level validation errors, duplicate emails (case-insensitive), login success and failure, `/me` with valid, missing and invalid tokens, malformed JSON, and unknown routes.
 - **Applications**: the auth requirement, create and persist, validation of required fields, the status enum and URL format, filter, search, sort and pagination, regex characters in search treated as plain text, invalid query params, partial update, empty PATCH rejected, delete, invalid and missing IDs, **cross-user isolation**, and stats aggregation.
@@ -184,7 +184,6 @@ The UI was also tested end-to-end in Chrome, covering: register with validation,
 - The JWT is stored in `localStorage`. That's simple, but an httpOnly cookie with CSRF protection would be safer against XSS.
 - There's no refresh-token flow. When a token expires (default 7 days), the dashboard shows an "Invalid or expired token" error, and the user is only sent to the login page on the next reload.
 - If the API is unreachable while the page reloads, the stored token is cleared and the user has to log in again.
-- "Company A–Z" sorting is case-sensitive, so `apple` is listed after `Zoom`.
 - Search requests aren't cancelled, so on a slow network an older response could briefly overwrite a newer one.
 - There's no password reset or email verification.
 - Search uses a case-insensitive regex. That's fine per user, but a MongoDB text or Atlas Search index would scale better.
@@ -194,11 +193,8 @@ The UI was also tested end-to-end in Chrome, covering: register with validation,
 
 ## AI development experience: Code0
 
-<!-- Fill in from real Code0 sessions before submitting: 3-5 rows. -->
-
 | # | Task | How Code0 helped | What I verified independently | Outcome |
 |---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
+| 1 | Understand the create-application flow | Traced the request from the React form to MongoDB, naming the files and functions in order | Compared the answer with the source. The order was right, but it placed the zod schema in `validate.js` (it is in `schemas.js`), skipped `middleware/auth.js`, and left out the `/api` prefix | A corrected picture of the full request flow, including why login is checked before validation |
+| 2 | Fix case-sensitive company sorting | Added a MongoDB collation to the list query and wrote a test for it | Reproduced the bug in the app first (Beta, Zoom, apple), reviewed the one-line change, and ran the full test suite | Company A–Z sorting now ignores capital letters |
+| 3 | Test that users can't edit each other's applications | Wrote a test that expects a 404 and an unchanged record | Temporarily removed the owner check in `findOwned` to confirm the test fails, then restored it and re-ran the suite | Cross-user updates are now covered; all 22 tests pass |
