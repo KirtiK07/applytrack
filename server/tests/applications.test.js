@@ -80,6 +80,19 @@ describe('Applications API', () => {
     assert.deepEqual(oldest.body.pagination, { page: 2, limit: 1, total: 3, pages: 3 });
   });
 
+  it('sorts applications by company case-insensitively', async () => {
+    await create({ company: 'Apple', role: 'Intern', status: 'applied', appliedDate: '2026-01-01' });
+    await create({ company: 'zoo', role: 'Intern', status: 'applied', appliedDate: '2026-02-01' });
+    await create({ company: 'Zoom', role: 'Intern', status: 'applied', appliedDate: '2026-03-01' });
+
+    const res = await request(app).get('/api/applications?sort=company').set(auth());
+    // Collation makes 'Apple' before 'zoo' before 'Zoom' (case-insensitive).
+    assert.deepEqual(res.body.items.map((a) => a.company), ['Apple', 'zoo', 'Zoom']);
+
+    const pag = await request(app).get('/api/applications?sort=company&limit=1&page=2').set(auth());
+    assert.equal(pag.body.items[0].company, 'zoo');
+  });
+
   it('treats regex characters in search as plain text', async () => {
     await create({ company: 'C++ Labs', role: 'Intern' });
     const res = await request(app).get('/api/applications?search=c%2B%2B').set(auth());
@@ -129,6 +142,23 @@ describe('Applications API', () => {
 
     const list = await request(app).get('/api/applications').set(other);
     assert.equal(list.body.items.length, 0);
+  });
+
+  it('one user cannot PATCH another user application (returns 404, record unchanged)', async () => {
+    const { body: mine } = await create({ company: 'Acme', role: 'Intern', status: 'applied' });
+    const { token: otherToken } = await registerUser({ email: 'other@example.com' });
+    const other = { Authorization: `Bearer ${otherToken}` };
+
+    const res = await request(app)
+      .patch(`/api/applications/${mine._id}`)
+      .set(other)
+      .send({ status: 'offer' });
+    assert.equal(res.status, 404);
+
+    // The original record should be unchanged.
+    const unchanged = await Application.findById(mine._id);
+    assert.equal(unchanged.company, 'Acme');
+    assert.equal(unchanged.status, 'applied');
   });
 
   it('returns counts per status', async () => {
