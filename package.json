@@ -1,0 +1,8 @@
+{
+  "name": "applytrack",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "test": "npm --prefix server test"
+  }
+}
