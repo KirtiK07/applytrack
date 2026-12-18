@@ -34,6 +34,7 @@ export async function listApplications(req, res) {
   const [items, total] = await Promise.all([
     Application.find(filter)
       .sort(SORTS[sort])
+      .collation({ locale: 'en', strength: 2 }) // case-insensitive ordering for sort=company
       .skip((page - 1) * limit)
       .limit(limit),
     Application.countDocuments(filter),
